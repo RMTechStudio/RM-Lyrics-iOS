@@ -20,6 +20,12 @@ final class TranslationManager: ObservableObject {
 
     private var queue: [(key: String, text: String)] = []
     private var queuedKeys: Set<String> = []
+    /// 翻譯失敗過的行不再重排，避免系統語言包畫面被反覆觸發造成閃爍
+    private var failedKeys: Set<String> = []
+    /// prepareTranslation 每個 App session 只嘗試一次：
+    /// 它會跳系統下載語言包畫面，失敗或被取消後重複呼叫會一直閃畫面
+    private var hasAttemptedPrepare = false
+    private(set) var isUnavailable = false
 
     static var isSupported: Bool {
         if #available(iOS 18.0, *) { return true }
@@ -36,12 +42,13 @@ final class TranslationManager: ObservableObject {
 
     /// 排入待翻譯行（已快取、已排隊、或本身以中文為主的行跳過）
     func request(trackID: String, lines: [LyricLine], indices: [Int]) {
-        guard Self.isSupported else { return }
+        guard Self.isSupported, !isUnavailable else { return }
         var added = false
         for index in indices where lines.indices.contains(index) {
             let text = lines[index].text.trimmingCharacters(in: .whitespaces)
             let k = key(trackID: trackID, index: index)
             guard !text.isEmpty, cache[k] == nil, !queuedKeys.contains(k),
+                  !failedKeys.contains(k),
                   !Self.isMostlyChinese(text) else { continue }
             queue.append((key: k, text: text))
             queuedKeys.insert(k)
@@ -55,8 +62,21 @@ final class TranslationManager: ObservableObject {
     #if canImport(Translation)
     @available(iOS 18.0, *)
     func process(session: TranslationSession) async {
-        // 首次使用可能需要下載語言包；prepareTranslation 會觸發系統流程
-        try? await session.prepareTranslation()
+        // 首次使用可能需要下載語言包；prepareTranslation 會跳系統畫面，
+        // 每個 session 只嘗試一次，失敗就停用翻譯直到使用者清快取重試，
+        // 絕不反覆觸發造成畫面一直閃
+        if !hasAttemptedPrepare {
+            hasAttemptedPrepare = true
+            do {
+                try await session.prepareTranslation()
+            } catch {
+                isUnavailable = true
+                for item in queue { failedKeys.insert(item.key) }
+                queue.removeAll()
+                queuedKeys.removeAll()
+                return
+            }
+        }
         while !queue.isEmpty {
             let item = queue.removeFirst()
             queuedKeys.remove(item.key)
@@ -67,9 +87,12 @@ final class TranslationManager: ObservableObject {
                 if !translated.isEmpty, translated != item.text {
                     cache[item.key] = translated
                     onTranslationReady?()
+                } else {
+                    failedKeys.insert(item.key)
                 }
             } catch {
-                // 單句失敗就跳過，不擋其他句；不快取失敗
+                // 單句失敗就跳過並記住，不再重排同一句
+                failedKeys.insert(item.key)
                 continue
             }
         }
@@ -80,6 +103,9 @@ final class TranslationManager: ObservableObject {
         cache.removeAll()
         queue.removeAll()
         queuedKeys.removeAll()
+        failedKeys.removeAll()
+        hasAttemptedPrepare = false
+        isUnavailable = false
     }
 
     /// 中文字元佔比高就視為已是中文，不翻譯

@@ -119,9 +119,13 @@ final class LyricsEngine: ObservableObject {
     // MARK: 主迴圈
 
     private func tick() async {
-        liveActivityActive = LiveActivityManager.shared.hasActiveActivity
+        // 值沒變就不賦值，避免 @Published 每 0.25 秒觸發整頁重繪閃爍
+        let active = LiveActivityManager.shared.hasActiveActivity
+        if liveActivityActive != active { liveActivityActive = active }
         guard auth.isLoggedIn else {
-            if connection != .loggingIn { connection = .notLoggedIn }
+            if connection != .loggingIn, connection != .notLoggedIn {
+                connection = .notLoggedIn
+            }
             return
         }
         let now = Date()
@@ -203,8 +207,9 @@ final class LyricsEngine: ObservableObject {
                           sampleDate: sample.midpoint,
                           force: trackChanged)
         let wasPlaying = isPlaying
-        isPlaying = sample.isPlaying
-        connection = sample.isPlaying ? .playing : .paused
+        if isPlaying != sample.isPlaying { isPlaying = sample.isPlaying }
+        let newConnection: ConnectionState = sample.isPlaying ? .playing : .paused
+        if connection != newConnection { connection = newConnection }
         if sample.isPlaying {
             pausedSince = nil
             if settings.keepAliveEnabled,
