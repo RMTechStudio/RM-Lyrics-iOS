@@ -51,7 +51,12 @@ struct LyricsLiveActivityWidget: Widget {
 
     private func lockScreenView(
         context: ActivityViewContext<LyricsActivityAttributes>) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        // 系統 timer 自行推進進度，不需每秒 update activity
+        let now = Date()
+        let progressStart = now.addingTimeInterval(-context.state.position)
+        let progressEnd = now.addingTimeInterval(
+            max(0, context.state.duration - context.state.position))
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 artworkView(data: context.state.artworkData, size: 40)
                 VStack(alignment: .leading, spacing: 1) {
@@ -79,12 +84,7 @@ struct LyricsLiveActivityWidget: Widget {
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.white.opacity(0.7))
                 if context.state.isPlaying, context.state.duration > 0 {
-                    // 系統 timer 自行推進，不需每秒 update activity
-                    ProgressView(timerInterval: Date().addingTimeInterval(
-                                    -context.state.position)
-                                 ...Date().addingTimeInterval(
-                                    max(0, context.state.duration
-                                        - context.state.position)),
+                    ProgressView(timerInterval: progressStart...progressEnd,
                                  countsDown: false)
                         .tint(Color(hexString: context.attributes.accentHex))
                 } else {
