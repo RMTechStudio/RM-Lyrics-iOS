@@ -1,0 +1,71 @@
+name: RMLyrics
+options:
+  bundleIdPrefix: com.cpmrm
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  RMLyrics:
+    type: application
+    platform: iOS
+    sources:
+      - path: RMLyrics
+      - path: Shared
+    dependencies:
+      - target: RMLyricsWidgets
+        embed: true
+    info:
+      path: RMLyrics/Info.plist
+      properties:
+        CFBundleDisplayName: RM歌詞
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
+        UIBackgroundModes:
+          - audio
+        NSLocalNetworkUsageDescription: 登入 Spotify 時需要在本機接收授權回呼（127.0.0.1），不會連到其他裝置。
+        CFBundleURLTypes:
+          - CFBundleURLName: com.cpmrm.RMLyrics.callback
+            CFBundleURLSchemes:
+              - rmlyrics
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cpmrm.RMLyrics
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: RMLyrics/RMLyrics.entitlements
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: true
+  RMLyricsWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: RMLyricsWidgets
+      - path: Shared
+    info:
+      path: RMLyricsWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: RM歌詞小工具
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cpmrm.RMLyrics.Widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: true
+        CODE_SIGN_ENTITLEMENTS: RMLyricsWidgets/RMLyricsWidgets.entitlements
+schemes:
+  RMLyrics:
+    build:
+      targets:
+        RMLyrics: all
+    archive:
+      config: Release
